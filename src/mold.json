@@ -1,0 +1,79 @@
+{
+  "product_id": "prod-halden-trail-halden-o",
+  "version": "v1",
+  "client_name": "Halden Trail",
+  "summary": "We sell outdoor gear online and get about 400 return and refund requests a week. We want software that reads each request, checks the order, applies our returns policy, refunds or offers credit or an exchange, asks the customer when something is missing, and passes the odd ones to my team. Any refund over our approval limit needs one of us to approve it in our team chat first. Every decision should say which part of the policy it rests on. We measure success by how many routine tickets close without my team touching them, with zero refunds that break the policy.",
+  "target_language": "python",
+  "language_rationale": "Selected Python for expressive deterministic policy logic, date/decimal arithmetic, and native unittest verification.",
+  "test_language": "python",
+  "success_metrics": {
+    "automation_target": 0.7,
+    "policy_breaches_allowed": 0
+  },
+  "services": [],
+  "event_kinds": [
+    "ticket.created",
+    "approval.decided"
+  ],
+  "rules": [],
+  "decisions": [
+    {
+      "key": "window_days",
+      "value": 30,
+      "source": "harness_default",
+      "is_default": true,
+      "rationale": "Defaulted window_days=30 because discovery did not specify an explicit value."
+    },
+    {
+      "key": "approval_limit_usd",
+      "value": 250.0,
+      "source": "harness_default",
+      "is_default": true,
+      "rationale": "Defaulted approval_limit_usd=250.0 because discovery did not specify an explicit value."
+    },
+    {
+      "key": "fee_usd",
+      "value": 0.0,
+      "source": "harness_default",
+      "is_default": true,
+      "rationale": "Defaulted fee_usd=0.0 because discovery did not specify an explicit value."
+    },
+    {
+      "key": "deduction_pct",
+      "value": 0.0,
+      "source": "harness_default",
+      "is_default": true,
+      "rationale": "Defaulted deduction_pct=0.0 because discovery did not specify an explicit value."
+    },
+    {
+      "key": "bonus_pct",
+      "value": 0.0,
+      "source": "harness_default",
+      "is_default": true,
+      "rationale": "Defaulted bonus_pct=0.0 because discovery did not specify an explicit value."
+    },
+    {
+      "key": "max_history_count",
+      "value": 3,
+      "source": "harness_default",
+      "is_default": true,
+      "rationale": "Defaulted max_history_count=3 because discovery did not specify an explicit value."
+    }
+  ],
+  "policy_params": {
+    "test_mode_only": true,
+    "idempotency_required": true,
+    "window_days": 30,
+    "approval_limit_usd": 250.0,
+    "fee_usd": 0.0,
+    "deduction_pct": 0.0,
+    "bonus_pct": 0.0,
+    "max_history_count": 3,
+    "approval_channel": "#approvals",
+    "reply_signature": "Halden Trail Support"
+  },
+  "discovery_transcript": [],
+  "change_log": [
+    "v1 initial specification compiled from 0 discovery Q&As."
+  ]
+}
