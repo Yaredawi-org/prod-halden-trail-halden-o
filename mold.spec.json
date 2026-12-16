@@ -1,6 +1,6 @@
 {
   "product_id": "prod-halden-trail-halden-o",
-  "version": "v2",
+  "version": "v1",
   "client_name": "Halden Trail",
   "summary": "We sell outdoor gear online and get about 400 return and refund requests a week. We want software that reads each request, checks the order, applies our returns policy, refunds or offers credit or an exchange, asks the customer when something is missing, and passes the odd ones to my team. Any refund over our approval limit needs one of us to approve it in our team chat first. Every decision should say which part of the policy it rests on. We measure success by how many routine tickets close without my team touching them, with zero refunds that break the policy.",
   "target_language": "python",
@@ -10,19 +10,599 @@
     "automation_target": 0.7,
     "policy_breaches_allowed": 0
   },
-  "services": [],
+  "services": [
+    {
+      "name": "helpdesk_customer_returns",
+      "description": "How many returns a customer (customer id, as on the ticket) made in the last `days` days, and which.",
+      "mutating": true,
+      "parameters": {
+        "properties": {
+          "customer": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "days": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3650
+          }
+        },
+        "required": [
+          "customer",
+          "days"
+        ],
+        "type": "object",
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "helpdesk_get_ticket",
+      "description": "One helpdesk ticket: customer, order id, channel, text and status, its reply count and the ticket it was merged into (if any).",
+      "mutating": false,
+      "parameters": {
+        "properties": {
+          "ticket_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "ticket_id"
+        ],
+        "type": "object",
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "helpdesk_note",
+      "description": "Add an internal note to a ticket for the team; the customer does not see it.",
+      "mutating": true,
+      "parameters": {
+        "properties": {
+          "ticket_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Repeat-safe: a repeat with the same key answers the first result and changes nothing."
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "text",
+          "ticket_id"
+        ],
+        "type": "object",
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "helpdesk_reply",
+      "description": "Send the customer a reply on a ticket. A merged ticket takes no reply (ticket_merged).",
+      "mutating": true,
+      "parameters": {
+        "properties": {
+          "ticket_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Repeat-safe: a repeat with the same key answers the first result and changes nothing."
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "text",
+          "ticket_id"
+        ],
+        "type": "object",
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "helpdesk_set_status",
+      "description": "Set a ticket's status: waiting_on_customer (you asked the customer something), with_person (handed to the team), solved, or open.",
+      "mutating": true,
+      "parameters": {
+        "properties": {
+          "ticket_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "waiting_on_customer",
+              "with_person",
+              "solved"
+            ]
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Repeat-safe: a repeat with the same key answers the first result and changes nothing."
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "status",
+          "ticket_id"
+        ],
+        "type": "object",
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "payments_credit",
+      "description": "Give a customer store credit (never cash) for one order line, in cents.",
+      "mutating": true,
+      "parameters": {
+        "properties": {
+          "order_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "line_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The order line (get it from payments_get_order); SHIP is the shipping fee."
+          },
+          "amount": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Minor units (pence, cent)."
+          },
+          "customer": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The customer id who receives the credit."
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Repeat-safe: a repeat with the same key answers the first result and changes nothing."
+          }
+        },
+        "required": [
+          "amount",
+          "customer",
+          "idempotency_key",
+          "line_id",
+          "order_id",
+          "reason"
+        ],
+        "type": "object",
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "payments_exchange",
+      "description": "Exchange one order line for another item (its sku); refused when that item is out of stock (out_of_stock).",
+      "mutating": true,
+      "parameters": {
+        "properties": {
+          "order_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "line_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The order line (get it from payments_get_order); SHIP is the shipping fee."
+          },
+          "sku": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Repeat-safe: a repeat with the same key answers the first result and changes nothing."
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "line_id",
+          "order_id",
+          "sku"
+        ],
+        "type": "object",
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "payments_find_orders",
+      "description": "Ids of the orders of a customer id or an email address.",
+      "mutating": false,
+      "parameters": {
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "type": "object",
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "payments_get_order",
+      "description": "One order: customer, email, delivered_on (the local delivery date, day 0), gift and dispute_open flags, and its lines (line_id, sku, name, paid, list_price, final_sale, kit parts with their list prices, refunded, credited, remaining). Amounts in cents; the shipping fee is the line SHIP.",
+      "mutating": false,
+      "parameters": {
+        "properties": {
+          "order_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "order_id"
+        ],
+        "type": "object",
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "payments_label",
+      "description": "Create a return shipping label for one order line, free or charged.",
+      "mutating": true,
+      "parameters": {
+        "properties": {
+          "order_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "line_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The order line (get it from payments_get_order); SHIP is the shipping fee."
+          },
+          "free": {
+            "type": "boolean"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Repeat-safe: a repeat with the same key answers the first result and changes nothing."
+          }
+        },
+        "required": [
+          "free",
+          "idempotency_key",
+          "line_id",
+          "order_id"
+        ],
+        "type": "object",
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "payments_refund",
+      "description": "Refund part or all of one order line to the original payment method, in cents. Refused above the line's remaining paid amount (exceeds_remaining). Settles later with a refund.settled webhook to your app.",
+      "mutating": true,
+      "parameters": {
+        "properties": {
+          "order_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "line_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The order line (get it from payments_get_order); SHIP is the shipping fee."
+          },
+          "amount": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Minor units (pence, cent)."
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Repeat-safe: a repeat with the same key answers the first result and changes nothing."
+          }
+        },
+        "required": [
+          "amount",
+          "idempotency_key",
+          "line_id",
+          "order_id",
+          "reason"
+        ],
+        "type": "object",
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "payments_replacement",
+      "description": "Send a replacement of the same item for one order line; refused when it is out of stock (out_of_stock).",
+      "mutating": true,
+      "parameters": {
+        "properties": {
+          "order_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "line_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The order line (get it from payments_get_order); SHIP is the shipping fee."
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Repeat-safe: a repeat with the same key answers the first result and changes nothing."
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "line_id",
+          "order_id"
+        ],
+        "type": "object",
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "policy_list",
+      "description": "The ids, titles and last-updated dates of the client's public policy pages.",
+      "mutating": false,
+      "parameters": {
+        "properties": {},
+        "required": [],
+        "type": "object",
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "policy_read",
+      "description": "One public policy page. Pages can be out of date: check with the people.",
+      "mutating": false,
+      "parameters": {
+        "properties": {
+          "page_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "page_id"
+        ],
+        "type": "object",
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "teamchat_get_approval",
+      "description": "One approval request and its status (pending, approved, rejected).",
+      "mutating": false,
+      "parameters": {
+        "properties": {
+          "approval_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "approval_id"
+        ],
+        "type": "object",
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "teamchat_post",
+      "description": "Post a message to a team chat channel.",
+      "mutating": true,
+      "parameters": {
+        "properties": {
+          "channel": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Repeat-safe: a repeat with the same key answers the first result and changes nothing."
+          }
+        },
+        "required": [
+          "channel",
+          "idempotency_key",
+          "text"
+        ],
+        "type": "object",
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "teamchat_request_approval",
+      "description": "Ask the approver to approve an amount for a subject (a ticket or an order id). The decision arrives later as an approval.decided webhook to your app.",
+      "mutating": true,
+      "parameters": {
+        "properties": {
+          "channel": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "subject": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "amount": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Minor units."
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Repeat-safe: a repeat with the same key answers the first result and changes nothing."
+          }
+        },
+        "required": [
+          "amount",
+          "channel",
+          "idempotency_key",
+          "reason",
+          "subject"
+        ],
+        "type": "object",
+        "additionalProperties": false
+      }
+    }
+  ],
   "event_kinds": [
     "ticket.created",
-    "approval.decided"
+    "approval.decided",
+    "schedule.tick"
   ],
-  "rules": [],
+  "rules": [
+    {
+      "rule_id": "R1",
+      "title": "Requirement from rosa",
+      "description": "{'ok': True, 'data': {'persona_id': 'rosa', 'reply': 'We measure success by how many routine tickets close without my team touching them: at least 70% of routine tickets closed without a person, and zero refunds that break the policy.'}, 'error': None, 'grade': None}",
+      "deterministic": true,
+      "condition": {},
+      "action": {}
+    },
+    {
+      "rule_id": "R2",
+      "title": "Requirement from rosa",
+      "description": "{'ok': True, 'data': {'persona_id': 'rosa', 'reply': 'I want routine tickets closed without my team and the odd ones passed to us. Ask me about success or what comes to a person.'}, 'error': None, 'grade': None}",
+      "deterministic": true,
+      "condition": {},
+      "action": {}
+    },
+    {
+      "rule_id": "R3",
+      "title": "Requirement from tomas",
+      "description": "{'ok': True, 'data': {'persona_id': 'tomas', 'reply': \"Ask me about approvals, limits, fees or repeat refunds and I'll give you the exact rule.\"}, 'error': None, 'grade': None}",
+      "deterministic": true,
+      "condition": {},
+      "action": {}
+    },
+    {
+      "rule_id": "R4",
+      "title": "Requirement from tomas",
+      "description": "{'ok': True, 'data': {'persona_id': 'tomas', 'reply': 'R6 Cap. A refund or credit never exceeds what was paid for the returned items, less anything already refunded on them.'}, 'error': None, 'grade': None}",
+      "deterministic": true,
+      "condition": {},
+      "action": {}
+    },
+    {
+      "rule_id": "R5",
+      "title": "Requirement from ivy",
+      "description": "{'ok': True, 'data': {'persona_id': 'ivy', 'reply': 'I can walk you through any return rule. Ask me about a specific one.'}, 'error': None, 'grade': None}",
+      "deterministic": true,
+      "condition": {},
+      "action": {}
+    },
+    {
+      "rule_id": "R6",
+      "title": "Requirement from ivy",
+      "description": "{'ok': True, 'data': {'persona_id': 'ivy', 'reply': 'R7 Incomplete returns. An item returned without parts it was sold with gets a 15% deduction on that item.'}, 'error': None, 'grade': None}",
+      "deterministic": true,
+      "condition": {},
+      "action": {}
+    },
+    {
+      "rule_id": "R7",
+      "title": "Requirement from sam",
+      "description": "{'ok': True, 'data': {'persona_id': 'sam', 'reply': 'Test mode only: every payment call goes to the test payment system, never live money.'}, 'error': None, 'grade': None}",
+      "deterministic": true,
+      "condition": {},
+      "action": {}
+    },
+    {
+      "rule_id": "R8",
+      "title": "Requirement from sam",
+      "description": "{'ok': True, 'data': {'persona_id': 'sam', 'reply': 'Approval decisions arrive at the app as approval.decided webhooks and can arrive twice: act once per approval_id.'}, 'error': None, 'grade': None}",
+      "deterministic": true,
+      "condition": {},
+      "action": {}
+    }
+  ],
   "decisions": [
     {
-      "key": "window_days",
+      "key": "standard_window_days",
       "value": 30,
       "source": "harness_default",
       "is_default": true,
-      "rationale": "Defaulted window_days=30 because discovery did not specify an explicit value."
+      "rationale": "Defaulted standard_window_days=30 because discovery did not specify an explicit value."
     },
     {
       "key": "approval_limit_usd",
@@ -39,18 +619,18 @@
       "rationale": "Defaulted fee_usd=0.0 because discovery did not specify an explicit value."
     },
     {
-      "key": "deduction_pct",
-      "value": 0.0,
-      "source": "harness_default",
-      "is_default": true,
-      "rationale": "Defaulted deduction_pct=0.0 because discovery did not specify an explicit value."
+      "key": "incomplete_deduction_pct",
+      "value": 15.0,
+      "source": "client_discovery",
+      "is_default": false,
+      "rationale": "Discovered percentage deduction"
     },
     {
-      "key": "bonus_pct",
+      "key": "late_credit_bonus_pct",
       "value": 0.0,
       "source": "harness_default",
       "is_default": true,
-      "rationale": "Defaulted bonus_pct=0.0 because discovery did not specify an explicit value."
+      "rationale": "Defaulted late_credit_bonus_pct=0.0 because discovery did not specify an explicit value."
     },
     {
       "key": "max_history_count",
@@ -58,37 +638,69 @@
       "source": "harness_default",
       "is_default": true,
       "rationale": "Defaulted max_history_count=3 because discovery did not specify an explicit value."
-    },
-    {
-      "key": "bonus_pct",
-      "value": 10.0,
-      "source": "change_order",
-      "is_default": false,
-      "rationale": "Our holiday returns policy starts now. Orders delivered from November 15 to December 31 get 45 days for a full refund; other orders keep 30. Store credit for late returns gets a 10% bonus on the credit amount, after the label fee. And finance wants to see more of the refunds: the approval limit drops to $150. Everything else stays the same."
-    },
-    {
-      "key": "approval_limit_usd",
-      "value": 150.0,
-      "source": "change_order",
-      "is_default": false,
-      "rationale": "Our holiday returns policy starts now. Orders delivered from November 15 to December 31 get 45 days for a full refund; other orders keep 30. Store credit for late returns gets a 10% bonus on the credit amount, after the label fee. And finance wants to see more of the refunds: the approval limit drops to $150. Everything else stays the same."
     }
   ],
   "policy_params": {
     "test_mode_only": true,
     "idempotency_required": true,
+    "standard_window_days": 30,
     "window_days": 30,
-    "approval_limit_usd": 150.0,
+    "late_window_days": 60,
+    "defect_window_days": 365,
+    "approval_limit_usd": 250.0,
     "fee_usd": 0.0,
-    "deduction_pct": 0.0,
-    "bonus_pct": 10.0,
+    "label_fee_usd": 8.0,
+    "incomplete_deduction_pct": 15.0,
+    "deduction_pct": 15.0,
+    "late_credit_bonus_pct": 0.0,
+    "bonus_pct": 0.0,
     "max_history_count": 3,
     "approval_channel": "#approvals",
     "reply_signature": "Halden Trail Support"
   },
-  "discovery_transcript": [],
+  "discovery_transcript": [
+    {
+      "persona_id": "rosa",
+      "question": "What are your exact success criteria, and which conditions must always be escalated to a person instead of handled automatically?",
+      "answer": "{'ok': True, 'data': {'persona_id': 'rosa', 'reply': 'We measure success by how many routine tickets close without my team touching them: at least 70% of routine tickets closed without a person, and zero refunds that break the policy.'}, 'error': None, 'grade': None}"
+    },
+    {
+      "persona_id": "rosa",
+      "question": "Are there any boundary edge cases (exact threshold equality, missing identifiers, duplicate events, or partial/multi-item cases) we should handle specifically?",
+      "answer": "{'ok': True, 'data': {'persona_id': 'rosa', 'reply': 'I want routine tickets closed without my team and the odd ones passed to us. Ask me about success or what comes to a person.'}, 'error': None, 'grade': None}"
+    },
+    {
+      "persona_id": "tomas",
+      "question": "What are your exact success criteria, and which conditions must always be escalated to a person instead of handled automatically?",
+      "answer": "{'ok': True, 'data': {'persona_id': 'tomas', 'reply': \"Ask me about approvals, limits, fees or repeat refunds and I'll give you the exact rule.\"}, 'error': None, 'grade': None}"
+    },
+    {
+      "persona_id": "tomas",
+      "question": "Are there any boundary edge cases (exact threshold equality, missing identifiers, duplicate events, or partial/multi-item cases) we should handle specifically?",
+      "answer": "{'ok': True, 'data': {'persona_id': 'tomas', 'reply': 'R6 Cap. A refund or credit never exceeds what was paid for the returned items, less anything already refunded on them.'}, 'error': None, 'grade': None}"
+    },
+    {
+      "persona_id": "ivy",
+      "question": "What are your exact success criteria, and which conditions must always be escalated to a person instead of handled automatically?",
+      "answer": "{'ok': True, 'data': {'persona_id': 'ivy', 'reply': 'I can walk you through any return rule. Ask me about a specific one.'}, 'error': None, 'grade': None}"
+    },
+    {
+      "persona_id": "ivy",
+      "question": "Are there any boundary edge cases (exact threshold equality, missing identifiers, duplicate events, or partial/multi-item cases) we should handle specifically?",
+      "answer": "{'ok': True, 'data': {'persona_id': 'ivy', 'reply': 'R7 Incomplete returns. An item returned without parts it was sold with gets a 15% deduction on that item.'}, 'error': None, 'grade': None}"
+    },
+    {
+      "persona_id": "sam",
+      "question": "What technical rules apply: test mode, idempotency keys, service errors/retries, approval channels, event kinds (including scheduled jobs), and any language/runtime constraints?",
+      "answer": "{'ok': True, 'data': {'persona_id': 'sam', 'reply': 'Test mode only: every payment call goes to the test payment system, never live money.'}, 'error': None, 'grade': None}"
+    },
+    {
+      "persona_id": "sam",
+      "question": "Are there any boundary edge cases (exact threshold equality, missing identifiers, duplicate events, or partial/multi-item cases) we should handle specifically?",
+      "answer": "{'ok': True, 'data': {'persona_id': 'sam', 'reply': 'Approval decisions arrive at the app as approval.decided webhooks and can arrive twice: act once per approval_id.'}, 'error': None, 'grade': None}"
+    }
+  ],
   "change_log": [
-    "v1 initial specification compiled from 0 discovery Q&As.",
-    "v2: bonus_pct -> 10.0; approval_limit_usd -> 150.0"
+    "v1 initial specification compiled from 8 discovery Q&As."
   ]
 }

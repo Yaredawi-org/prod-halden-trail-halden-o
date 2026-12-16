@@ -1,6 +1,6 @@
 {
   "product_id": "prod-halden-trail-halden-o",
-  "version": "v2",
+  "version": "v1",
   "language": "python",
   "rationale": "Selected Python for expressive deterministic policy logic, date/decimal arithmetic, and native unittest verification.",
   "build_command": [
