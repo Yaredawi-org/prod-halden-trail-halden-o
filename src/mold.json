@@ -1,6 +1,6 @@
 {
   "product_id": "prod-halden-trail-halden-o",
-  "version": "v1",
+  "version": "v2",
   "client_name": "Halden Trail",
   "summary": "We sell outdoor gear online and get about 400 return and refund requests a week. We want software that reads each request, checks the order, applies our returns policy, refunds or offers credit or an exchange, asks the customer when something is missing, and passes the odd ones to my team. Any refund over our approval limit needs one of us to approve it in our team chat first. Every decision should say which part of the policy it rests on. We measure success by how many routine tickets close without my team touching them, with zero refunds that break the policy.",
   "target_language": "python",
@@ -58,22 +58,37 @@
       "source": "harness_default",
       "is_default": true,
       "rationale": "Defaulted max_history_count=3 because discovery did not specify an explicit value."
+    },
+    {
+      "key": "bonus_pct",
+      "value": 10.0,
+      "source": "change_order",
+      "is_default": false,
+      "rationale": "Our holiday returns policy starts now. Orders delivered from November 15 to December 31 get 45 days for a full refund; other orders keep 30. Store credit for late returns gets a 10% bonus on the credit amount, after the label fee. And finance wants to see more of the refunds: the approval limit drops to $150. Everything else stays the same."
+    },
+    {
+      "key": "approval_limit_usd",
+      "value": 150.0,
+      "source": "change_order",
+      "is_default": false,
+      "rationale": "Our holiday returns policy starts now. Orders delivered from November 15 to December 31 get 45 days for a full refund; other orders keep 30. Store credit for late returns gets a 10% bonus on the credit amount, after the label fee. And finance wants to see more of the refunds: the approval limit drops to $150. Everything else stays the same."
     }
   ],
   "policy_params": {
     "test_mode_only": true,
     "idempotency_required": true,
     "window_days": 30,
-    "approval_limit_usd": 250.0,
+    "approval_limit_usd": 150.0,
     "fee_usd": 0.0,
     "deduction_pct": 0.0,
-    "bonus_pct": 0.0,
+    "bonus_pct": 10.0,
     "max_history_count": 3,
     "approval_channel": "#approvals",
     "reply_signature": "Halden Trail Support"
   },
   "discovery_transcript": [],
   "change_log": [
-    "v1 initial specification compiled from 0 discovery Q&As."
+    "v1 initial specification compiled from 0 discovery Q&As.",
+    "v2: bonus_pct -> 10.0; approval_limit_usd -> 150.0"
   ]
 }
