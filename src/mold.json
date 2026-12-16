@@ -1,6 +1,6 @@
 {
   "product_id": "prod-halden-trail-halden-o",
-  "version": "v1",
+  "version": "v2",
   "client_name": "Halden Trail",
   "summary": "We sell outdoor gear online and get about 400 return and refund requests a week. We want software that reads each request, checks the order, applies our returns policy, refunds or offers credit or an exchange, asks the customer when something is missing, and passes the odd ones to my team. Any refund over our approval limit needs one of us to approve it in our team chat first. Every decision should say which part of the policy it rests on. We measure success by how many routine tickets close without my team touching them, with zero refunds that break the policy.",
   "target_language": "python",
@@ -638,6 +638,27 @@
       "source": "harness_default",
       "is_default": true,
       "rationale": "Defaulted max_history_count=3 because discovery did not specify an explicit value."
+    },
+    {
+      "key": "holiday_window_days",
+      "value": 45,
+      "source": "change_order",
+      "is_default": false,
+      "rationale": "Our holiday returns policy starts now. Orders delivered from November 15 to December 31 get 45 days for a full refund; other orders keep 30. Store credit for late returns gets a 10% bonus on the credit amount, after the label fee. And finance wants to see more of the refunds: the approval limit drops to $150. Everything else stays the same."
+    },
+    {
+      "key": "late_credit_bonus_pct",
+      "value": 10.0,
+      "source": "change_order",
+      "is_default": false,
+      "rationale": "Our holiday returns policy starts now. Orders delivered from November 15 to December 31 get 45 days for a full refund; other orders keep 30. Store credit for late returns gets a 10% bonus on the credit amount, after the label fee. And finance wants to see more of the refunds: the approval limit drops to $150. Everything else stays the same."
+    },
+    {
+      "key": "approval_limit_usd",
+      "value": 150.0,
+      "source": "change_order",
+      "is_default": false,
+      "rationale": "Our holiday returns policy starts now. Orders delivered from November 15 to December 31 get 45 days for a full refund; other orders keep 30. Store credit for late returns gets a 10% bonus on the credit amount, after the label fee. And finance wants to see more of the refunds: the approval limit drops to $150. Everything else stays the same."
     }
   ],
   "policy_params": {
@@ -647,16 +668,19 @@
     "window_days": 30,
     "late_window_days": 60,
     "defect_window_days": 365,
-    "approval_limit_usd": 250.0,
+    "approval_limit_usd": 150.0,
     "fee_usd": 0.0,
     "label_fee_usd": 8.0,
     "incomplete_deduction_pct": 15.0,
     "deduction_pct": 15.0,
-    "late_credit_bonus_pct": 0.0,
-    "bonus_pct": 0.0,
+    "late_credit_bonus_pct": 10.0,
+    "bonus_pct": 10.0,
     "max_history_count": 3,
     "approval_channel": "#approvals",
-    "reply_signature": "Halden Trail Support"
+    "reply_signature": "Halden Trail Support",
+    "holiday_delivery_start": "November 15",
+    "holiday_delivery_end": "December 31",
+    "holiday_window_days": 45
   },
   "discovery_transcript": [
     {
@@ -698,9 +722,30 @@
       "persona_id": "sam",
       "question": "Are there any boundary edge cases (exact threshold equality, missing identifiers, duplicate events, or partial/multi-item cases) we should handle specifically?",
       "answer": "{'ok': True, 'data': {'persona_id': 'sam', 'reply': 'Approval decisions arrive at the app as approval.decided webhooks and can arrive twice: act once per approval_id.'}, 'error': None, 'grade': None}"
+    },
+    {
+      "persona_id": "rosa",
+      "question": "For this policy or workflow change, what exact thresholds, date ranges, time windows, exceptions, or edge cases apply that were not explicitly spelled out in the change request?",
+      "answer": "{'ok': True, 'data': {'persona_id': 'rosa', 'reply': 'At 09:00: Return requests went up this month with the holidays coming.'}, 'error': None, 'grade': None}"
+    },
+    {
+      "persona_id": "tomas",
+      "question": "For this policy or workflow change, what exact thresholds, date ranges, time windows, exceptions, or edge cases apply that were not explicitly spelled out in the change request?",
+      "answer": "{'ok': True, 'data': {'persona_id': 'tomas', 'reply': 'At 09:00: A few refunds this month went out twice and had to be clawed back.'}, 'error': None, 'grade': None}"
+    },
+    {
+      "persona_id": "ivy",
+      "question": "For this policy or workflow change, what exact thresholds, date ranges, time windows, exceptions, or edge cases apply that were not explicitly spelled out in the change request?",
+      "answer": "{'ok': True, 'data': {'persona_id': 'ivy', 'reply': 'At 09:00: Customers ask about gifts and late returns most at this time of year.'}, 'error': None, 'grade': None}"
+    },
+    {
+      "persona_id": "sam",
+      "question": "For this policy or workflow change, what exact thresholds, date ranges, time windows, exceptions, or edge cases apply that were not explicitly spelled out in the change request?",
+      "answer": "{'ok': True, 'data': {'persona_id': 'sam', 'reply': 'Ask me about our systems, errors, approvals or retries.'}, 'error': None, 'grade': None}"
     }
   ],
   "change_log": [
-    "v1 initial specification compiled from 8 discovery Q&As."
+    "v1 initial specification compiled from 8 discovery Q&As.",
+    "v2: holiday_window (November 15..December 31) -> 45 days; late_credit_bonus_pct -> 10.0; approval_limit_usd -> 150.0"
   ]
 }
